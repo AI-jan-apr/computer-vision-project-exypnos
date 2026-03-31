@@ -68,3 +68,20 @@ Provide clear instructions:
 # Example
 pip install -r requirements.txt
 python main.py
+```
+
+---
+### The pipleline 
+![pipeline](./img/pipeline.png)
+---
+### Team's tasks:
+- **Asma:**
+    - Takes user prompt
+    - Based on the user prompt the LLM should give two separate json objects
+        - One for the text that makes the lesson
+        - The other object should include the list of elements the lesson might need when visualizing it.
+- **Abdullah:**
+    - Build a model that takes list of elements and then turns them into 3D objects
+- **Hussam:** 
+    - Build the frontend and the backend
+    - Conntect everything as showen in the pipeline
