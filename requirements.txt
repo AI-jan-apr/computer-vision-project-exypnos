@@ -1,0 +1,27 @@
+# =============================================================================
+# chem-learning-mvp — environment requirements
+# =============================================================================
+# This application is implemented in TypeScript on Node.js. JavaScript
+# dependencies are declared in package.json — install with:
+#
+#   npm install
+#
+# This file is NOT a list of Python packages. It documents what developers
+# and deployment environments should provide. (A file named requirements.txt
+# is still useful for teams that expect one place for "what do I need installed".)
+# =============================================================================
+
+# Runtime
+# -------
+# Node.js 20.x LTS or newer (matches @types/node ^20 and Next.js 14)
+node>=20.0.0
+
+# Package manager
+# ---------------
+# npm 10+ recommended (ships with Node 20)
+npm>=10.0.0
+
+# Browser (end users / manual QA)
+# -------------------------------
+# - WebGL-capable browser for the 3D canvas
+# - Camera permission for MediaPipe hand tracking (optional if using mouse-only mode)

@@ -1,87 +1,129 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/nSn4fJNC)
-# Computer Vision Project
+# Chemistry interactive learning (MVP)
 
-## 📌 Project Overview
-In this project, you are required to build a Computer Vision application using the concepts covered in the course.
-
-The project should demonstrate a clear understanding of image processing, feature extraction, or deep learning techniques (e.g., OpenCV, CNNs, etc.).
+Arabic-first (RTL) lesson workspace: **3D scene** (React Three Fiber), **hand gestures** (MediaPipe Hands), **mouse fallback**, and **live evaluation** of student arrangements (e.g. electron shells via slot model).
 
 ---
 
-## 👥 Team Information
-Each team must clearly list all members and their contributions.
+## Prerequisites
 
-| Name | Role | Contribution |
-|------|------|-------------|
-| Member 1 | Example: Team Leader | Managed the project and coordination |
-| Member 2 | Example: Data Engineer | Data collection and preprocessing |
-| Member 3 | Example: ML Engineer | Model building and training |
-| Member 4 | Example: Developer | Implementation and testing |
+- **Node.js** 20.x LTS or newer  
+- **npm** 10+ (or compatible package manager)  
+- A **browser** with WebGL and (for hand mode) **camera** access (`getUserMedia`)
 
-⚠️ Each member must have a **clear and specific responsibility**.
+See `requirements.txt` for a short environment checklist.
 
 ---
 
-## 🎯 Project Objectives
-- Define the problem you are solving  
-- Explain why this problem is important  
-- Describe the expected outcome  
-
----
-
-## 📂 Dataset
-- Describe the dataset used  
-- Source of the data (Kaggle, custom, etc.)  
-- Number of samples  
-- Any preprocessing steps applied  
-
----
-
-## 🧠 Methodology
-Explain your approach step by step:
-
-- Data preprocessing  
-- Model selection (e.g., CNN, OpenCV techniques)  
-- Training process  
-- Evaluation method  
-
----
-
-## ⚙️ Implementation
-- Tools and libraries used (e.g., OpenCV, TensorFlow, PyTorch)  
-- Key steps in your implementation  
-- Any challenges faced and how you solved them  
-
----
-
-## 📊 Results
-- Show your results (accuracy, loss, etc.)  
-- Include visual outputs if applicable  
-- Explain whether the model performed well or not  
-
----
-
-## 🚀 How to Run the Project
-Provide clear instructions:
+## Quick start
 
 ```bash
-# Example
-pip install -r requirements.txt
-python main.py
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). The home flow stores generated/selected lessons in `sessionStorage` before navigating to `/lesson`.
+
+```bash
+npm run build    # production build
+npm run start    # run production server
+npm run lint     # ESLint (Next.js config)
 ```
 
 ---
-### The pipleline 
-![pipeline](./img/pipeline.png)
+
+## Tech stack
+
+| Layer | Choice |
+|--------|--------|
+| Framework | Next.js 14 (App Router) |
+| Language | TypeScript |
+| Styling | Tailwind CSS |
+| 3D | Three.js + `@react-three/fiber` + `@react-three/drei` |
+| State | Zustand (`lib/sceneBuilder.ts`) |
+| Validation | Zod (`lib/lessonSchema.ts`) |
+| Hand tracking | `@mediapipe/hands` + `@mediapipe/camera_utils` |
+
 ---
-### Team's tasks:
-- **Asma:**
-    - Takes user prompt
-    - Based on the user prompt the LLM should give two separate json objects
-        - One for the text that makes the lesson
-        - The other object should include the list of elements the lesson might need when visualizing it.
-- **Abdullah:**
-    - Build a model that takes list of elements and then turns them into 3D objects
-- **Hussam:** 
-    - Build the frontend and the backend
-    - Conntect everything as showen in the pipeline
+
+## Repository layout
+
+```
+chem-learning-mvp/
+├── app/
+│   ├── api/lesson/route.ts   # POST: returns lesson JSON (mock / generator)
+│   ├── lesson/page.tsx       # Main workspace: header, content panel, ScenePanel
+│   ├── page.tsx              # Landing + prompt / lesson selection
+│   ├── layout.tsx            # Root layout, RTL (`dir="rtl"`), fonts
+│   └── globals.css           # Design tokens / base styles
+├── components/
+│   ├── ScenePanel.tsx        # Canvas, orbit controls, hand bridge, sidebar spawn, slot visuals
+│   ├── LessonContentPanel.tsx   # Concept, task, hint, live status
+│   ├── GestureStatusBadge.tsx   # Hand/mouse mode + last action (Arabic)
+│   ├── PromptInput.tsx
+│   └── LoadingOverlay.tsx
+├── lib/
+│   ├── lessonSchema.ts       # Zod schema + `parseLesson` / `safeParseLesson`
+│   ├── mockLessons.ts        # Built-in lessons (atomic, shells, bonding, acids/bases)
+│   ├── mockLessonGenerator.ts # Keyword routing + `TEACHER_SYSTEM_PROMPT` for LLM JSON
+│   ├── sceneBuilder.ts       # Zustand store: instances, gestures, spawn, snap, modes
+│   ├── evaluateLesson.ts     # Distribution + `evaluateLessonState` (torus / zones / slots)
+│   ├── shellSlots.ts         # Slot positions, snapping, slot-based evaluation
+│   ├── gestureDetector.ts    # MediaPipe → pinch latches + smoothed cursor
+│   └── types.ts              # `SceneInstance`, `GestureMode`, etc.
+├── package.json
+├── tailwind.config.ts
+├── tsconfig.json
+└── next.config.*             # (if present) Next.js options
+```
+
+Path alias: `@/*` → project root (see `tsconfig.json`).
+
+---
+
+## Data model: lessons
+
+Lessons are **JSON** validated by `lessonSchema`:
+
+- **`concept`** — short text  
+- **`task`** — `instruction` + `targetConfiguration` (per-shell or per-zone counts)  
+- **`elements`** — spawnable 3D definitions (`id`, `primitive`, `label`, `defaultScale`, …)  
+- **`sceneSetup`** — `startingObjects`, `environment`, `cameraMode`  
+- **`evaluation`** — `correctAnswer`, `shellElementIds`, `electronElementIds`, `assignment`  
+  - `torus_ring` | `sphere_zone` | **`slot_shells`** (+ `shellSlotCapacities` when using slots)  
+- **`hint`** (optional)
+
+Runtime flow: `resetSceneFromLesson` builds `instances[]`; user spawns/moves objects; **`evaluateLessonState`** runs on each change for the status panel.
+
+---
+
+## Runtime architecture (mental model)
+
+1. **`useWorkspaceStore`** (`sceneBuilder.ts`) is the single source of truth for the active lesson, scene instances, selection, hand cursor, sidebar hit boxes, and gesture/orbit flags.  
+2. **`ScenePanel`** hosts the R3F `<Canvas>`: meshes per instance, **hand interaction** (`HandInteractionBridge`) mapping the fingertip to screen → raycast / sidebar rects, pinch drag, middle-finger delete.  
+3. **`LessonContentPanel`** reads the same store (instances) and calls **`evaluateLesson`** for Arabic status strings.  
+4. **Hand vs mouse**: `gestureMode` drives whether MediaPipe runs; `requestHandMode` / `useMouseOnly` toggle without a full page reload.
+
+---
+
+## Extending the project
+
+| Goal | Where to look |
+|------|----------------|
+| New lesson type / evaluation rule | `lessonSchema.ts`, `evaluateLesson.ts`, `shellSlots.ts` |
+| New mock lesson | `mockLessons.ts`, optional keyword in `mockLessonGenerator.ts` |
+| Gesture tuning | `gestureDetector.ts`, pinch thresholds / disambiguation |
+| 3D appearance / interaction | `ScenePanel.tsx` (`LessonInstanceMesh`, `ShellSlotDecorations`, …) |
+| API / LLM output shape | `app/api/lesson/route.ts`, `TEACHER_SYSTEM_PROMPT` |
+
+---
+
+## Notes for Windows / CI
+
+- `npm run build` may occasionally hit file-lock issues on `.next` (e.g. trace files). Retry or exclude antivirus scanning on the project folder if needed.  
+- Typecheck without a full Next build: `npx tsc --noEmit`.
+
+---
+
+## License
+
+Private / as specified by the project owner.
